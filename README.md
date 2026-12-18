@@ -8,6 +8,10 @@
 
 默认使用内置的 Mock Provider——**不花钱、不联网**就能把整条链路跑通；填上供应商的 Key 即可切换为真实生成。
 
+> **English summary**: An API gateway for video-generation models: hashed & revocable API keys, four-dimensional quotas (daily jobs, monthly seconds, concurrency, max duration), `202` async jobs with polling and webhooks, mock + Zhipu providers, built-in console, 13 end-to-end tests.
+
+![Video Gateway 控制台：签发 Key、查看配额用量、沙盒下单](docs/screenshot.png)
+
 ## 特性
 
 - **API Key 管理**：签发 / 吊销，Key 只存 SHA-256 哈希，明文只在创建时返回一次
