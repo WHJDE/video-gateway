@@ -1,5 +1,9 @@
 # Video Gateway
 
+[![tests](https://github.com/WHJDE/video-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/WHJDE/video-gateway/actions/workflows/ci.yml)
+[![python](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 给视频生成模型套一层**带 API Key、配额、异步任务与 Webhook 的外部接口**：调用方提交 prompt 拿到 `job_id`，网关负责排队、限流、计量、回调，并在后台对接真实的视频模型供应商。
 
 默认使用内置的 Mock Provider——**不花钱、不联网**就能把整条链路跑通；填上供应商的 Key 即可切换为真实生成。
