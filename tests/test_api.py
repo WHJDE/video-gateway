@@ -137,8 +137,10 @@ def test_concurrency_limit(client):
 
     first = client.post("/v1/videos", headers=bearer(key), json={"prompt": "one", "duration": 4})
     assert first.status_code == 202
+
+    # The mock takes 0.8s; a second submit in that window must be rejected.
     second = client.post("/v1/videos", headers=bearer(key), json={"prompt": "two", "duration": 4})
-    assert second.status_code == 429
+    assert second.status_code == 429, second.text
     assert second.json()["detail"]["code"] == "concurrency_limit_exceeded"
 
     wait_job(client, key, first.json()["job_id"])

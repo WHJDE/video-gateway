@@ -13,7 +13,7 @@ _tmp = tempfile.mkdtemp(prefix="video_gateway_test_")
 os.environ["GATEWAY_DB"] = str(Path(_tmp) / "test.db")
 os.environ["GATEWAY_ADMIN_TOKEN"] = "test-admin-token"
 os.environ["GATEWAY_PROVIDER"] = "mock"
-os.environ["MOCK_DELAY"] = "0.3"
+os.environ["MOCK_DELAY"] = "0.8"
 os.environ["WORKER_INTERVAL"] = "0.03"
 
 import pytest
