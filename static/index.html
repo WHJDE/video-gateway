@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Gateway Console</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --border: #e3e6ea; --text: #1c2430; --muted: #6b7684;
+    --accent: #2f6fed; --accent-ink: #ffffff; --ok: #1a7f4b; --warn: #a15c00; --bad: #b3261e;
+    --soft: #eef2f8; --radius: 12px; --mono: ui-monospace, SFMono-Regular, Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  h1 small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .token-box { display: flex; gap: 8px; align-items: center; }
+  .token-box label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; color: var(--text); outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,111,237,.12); }
+  textarea { resize: vertical; min-height: 84px; }
+  button {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: #fff; color: var(--text); cursor: pointer; white-space: nowrap;
+  }
+  button:hover { background: var(--soft); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.05); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .step {
+    display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--soft);
+    color: var(--accent); font-size: 12px; align-items: center; justify-content: center;
+  }
+  .row { display: grid; gap: 10px; }
+  .row.five { grid-template-columns: 1.4fr repeat(4, 1fr) auto; align-items: end; }
+  .row.play { grid-template-columns: 1.5fr 2.5fr repeat(3, .9fr) auto; align-items: end; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .result {
+    margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--soft);
+    font-family: var(--mono); font-size: 12.5px; word-break: break-all; display: none;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .result.show { display: flex; }
+  .result .key { color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  code { font-family: var(--mono); background: var(--soft); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+  .pill.ok { background: #e4f4ea; color: var(--ok); }
+  .pill.warn { background: #fbf0df; color: var(--warn); }
+  .pill.bad { background: #fbe6e4; color: var(--bad); }
+  .pill.mute { background: var(--soft); color: var(--muted); }
+  .progress { height: 6px; border-radius: 999px; background: var(--soft); overflow: hidden; width: 80px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .progress > i { display: block; height: 100%; background: var(--accent); }
+  #job-out { margin-top: 12px; display: none; }
+  #job-out.show { display: block; }
+  #job-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+  #job-url { display: block; margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 20px; }
+  @media (max-width: 900px) {
+    .row.five, .row.play { grid-template-columns: 1fr 1fr; }
+    .row.five > *:first-child, .row.play > *:nth-child(2) { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Video Gateway <small>API Key · 配额 · 异步任务 · Webhook</small></h1>
+    <div class="token-box">
+      <label for="admin-token">Admin Token</label>
+      <input id="admin-token" type="password" placeholder="dev-admin-token" style="width:180px" autocomplete="off">
+      <button id="save-token">保存</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2><span class="step">1</span>签发 API Key</h2>
+    <form id="create-form" class="row five">
+      <div class="field"><label>名称</label><input name="name" placeholder="例如：客户A / 测试" required></div>
+      <div class="field"><label>每日条数</label><input name="daily_limit" type="number" value="20" min="1"></div>
+      <div class="field"><label>每月秒数</label><input name="monthly_seconds" type="number" value="300" min="10"></div>
+      <div class="field"><label>最大并发</label><input name="max_concurrent" type="number" value="2" min="1"></div>
+      <div class="field"><label>单条上限(秒)</label><input name="max_duration" type="number" value="10" min="1"></div>
+      <button class="primary" type="submit">签发</button>
+    </form>
+    <div id="create-result" class="result"><span class="key" id="new-key"></span><button id="copy-key" type="button">复制</button></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>配额与用量
+      <span style="flex:1"></span>
+      <button id="refresh" type="button">刷新</button>
+    </h2>
+    <div id="keys-table"><div class="empty">尚未签发任何 Key</div></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">3</span>沙盒下单</h2>
+    <form id="play-form" class="row play">
+      <div class="field"><label>API Key</label><input name="api_key" placeholder="vg_..." required autocomplete="off"></div>
+      <div class="field"><label>Prompt</label><input name="prompt" placeholder="江南烟雨，行人撑伞踱步" required></div>
+      <div class="field"><label>时长(秒)</label><input name="duration" type="number" value="5" min="1" max="60"></div>
+      <div class="field"><label>分辨率</label>
+        <select name="resolution"><option>480p</option><option selected>720p</option><option>1080p</option><option>4k</option></select>
+      </div>
+      <div class="field"><label>比例</label>
+        <select name="aspect_ratio"><option selected>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option></select>
+      </div>
+      <button class="primary" type="submit" id="play-btn">提交</button>
+    </form>
+    <div id="job-out">
+      <div id="job-meta"></div>
+      <div id="job-url"></div>
+    </div>
+  </section>
+
+  <footer>
+    <code>POST /v1/videos</code> · <code>GET /v1/videos/{job_id}</code> · <code>GET /v1/usage</code> · <code>POST /admin/keys</code><br>
+    Mock Provider 返回的是占位链接，用于验证配额、异步任务和回调链路。
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const tokenInput = $("#admin-token");
+  tokenInput.value = localStorage.getItem("vg_admin_token") || "";
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  async function call(path, opts) {
+    opts = opts || {};
+    const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+    if (opts.admin) headers["X-Admin-Token"] = tokenInput.value.trim();
+    if (opts.bearer) headers["Authorization"] = "Bearer " + opts.bearer;
+    const resp = await fetch(path, {
+      method: opts.method || "GET",
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    let data = null;
+    try { data = await resp.json(); } catch (e) { data = null; }
+    if (!resp.ok) {
+      const d = data && data.detail;
+      const msg = typeof d === "string" ? d : (d && d.message) || (d && d.code) || (JSON.stringify(data) || ("HTTP " + resp.status));
+      const err = new Error(msg);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function loadKeys() {
+    const box = $("#keys-table");
+    if (!tokenInput.value.trim()) {
+      box.innerHTML = '<div class="empty">先填写 Admin Token</div>';
+      return;
+    }
+    try {
+      const rows = await call("/admin/usage", { admin: true });
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty">尚未签发任何 Key</div>';
+        return;
+      }
+      const html = [
+        "<table><thead><tr><th>名称</th><th>Key</th><th>今日条数</th><th>本月秒数</th><th>并发</th><th>状态</th><th></th></tr></thead><tbody>",
+        ...rows.map((r) => {
+          const k = r.key, u = r.usage;
+          const daily = '<span class="progress"><i style="width:' + Math.min(100, u.daily_jobs / k.daily_limit * 100) + '%"></i></span>' + u.daily_jobs + "/" + k.daily_limit;
+          const secs = '<span class="progress"><i style="width:' + Math.min(100, u.month_seconds / k.monthly_seconds * 100) + '%"></i></span>' + u.month_seconds + "/" + k.monthly_seconds + "s";
+          const state = k.revoked ? '<span class="pill bad">已吊销</span>' : '<span class="pill ok">有效</span>';
+          const btn = k.revoked ? "" : '<button class="danger" data-revoke="' + esc(k.id) + '">吊销</button>';
+          return "<tr><td>" + esc(k.name) + '</td><td><code>' + esc(k.key_prefix) + "…</code></td><td>" + daily +
+            "</td><td>" + secs + "</td><td>" + u.active_jobs + "/" + k.max_concurrent + "</td><td>" + state + "</td><td>" + btn + "</td></tr>";
+        }),
+        "</tbody></table>",
+      ].join("");
+      box.innerHTML = html;
+      box.querySelectorAll("[data-revoke]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!confirm("吊销后该 Key 立即失效，确定？")) return;
+          await call("/admin/keys/" + b.dataset.revoke + "/revoke", { method: "POST", admin: true });
+          loadKeys();
+        });
+      });
+    } catch (e) {
+      box.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + "</div>";
+    }
+  }
+
+  $("#save-token").addEventListener("click", () => {
+    localStorage.setItem("vg_admin_token", tokenInput.value.trim());
+    loadKeys();
+  });
+
+  $("#refresh").addEventListener("click", loadKeys);
+
+  $("#create-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const body = {
+      name: f.get("name"),
+      daily_limit: +f.get("daily_limit"),
+      monthly_seconds: +f.get("monthly_seconds"),
+      max_concurrent: +f.get("max_concurrent"),
+      max_duration: +f.get("max_duration"),
+    };
+    try {
+      const data = await call("/admin/keys", { method: "POST", admin: true, body });
+      $("#new-key").textContent = data.key;
+      $("#create-result").classList.add("show");
+      ev.target.reset();
+      loadKeys();
+    } catch (e) {
+      alert("签发失败：" + e.message);
+    }
+  });
+
+  $("#copy-key").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("#new-key").textContent);
+      $("#copy-key").textContent = "已复制";
+      setTimeout(() => { $("#copy-key").textContent = "复制"; }, 1500);
+    } catch (e) {
+      alert("复制失败，请手动选择复制");
+    }
+  });
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const STATUS_TEXT = { queued: ["排队中", "warn"], running: ["生成中", "warn"], succeeded: ["已完成", "ok"], failed: ["失败", "bad"] };
+
+  $("#play-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const apiKey = String(f.get("api_key")).trim();
+    const btn = $("#play-btn");
+    const out = $("#job-out");
+    const meta = $("#job-meta");
+    const urlBox = $("#job-url");
+    out.classList.add("show");
+    urlBox.textContent = "";
+    btn.disabled = true;
+    meta.innerHTML = '<span class="pill mute">提交中…</span>';
+    try {
+      const job = await call("/v1/videos", {
+        method: "POST",
+        bearer: apiKey,
+        body: {
+          prompt: f.get("prompt"),
+          duration: +f.get("duration"),
+          resolution: f.get("resolution"),
+          aspect_ratio: f.get("aspect_ratio"),
+        },
+      });
+      let cur = job;
+      for (let i = 0; i < 120; i++) {
+        const st = STATUS_TEXT[cur.status] || [cur.status, "mute"];
+        meta.innerHTML = '<span class="pill ' + st[1] + '">' + st[0] + "</span>" +
+          '<span class="hint">job_id: <code>' + esc(cur.job_id) + "</code></span>" +
+          (cur.quota ? '<span class="hint">今日用量 ' + cur.quota.daily_used + "/" + cur.quota.daily_limit + "</span>" : "");
+        if (cur.status === "succeeded" || cur.status === "failed") break;
+        await sleep(800);
+        cur = await call("/v1/videos/" + cur.job_id, { bearer: apiKey });
+      }
+      if (cur.error) urlBox.textContent = "错误：" + cur.error;
+      if (cur.video_url) urlBox.textContent = "成品地址：" + cur.video_url;
+      loadKeys();
+    } catch (e) {
+      meta.innerHTML = '<span class="pill bad">失败</span><span class="hint">' + esc(e.message) + "</span>";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  loadKeys();
+})();
+</script>
+</body>
+</html>
